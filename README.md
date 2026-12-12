@@ -1,132 +1,456 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# CRUD API de Usuarios con NestJS + PostgreSQL
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+API REST para **listar, crear, mostrar, modificar y eliminar usuarios**, hecha con **NestJS**, **TypeORM** y **PostgreSQL**. Incluye la documentación de la API con **Swagger**.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+Esta guía explica cómo crear el proyecto **desde cero, paso a paso**.
 
-## Description
+---
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Índice
 
-## Project setup
+1. [Requisitos](#1-requisitos)
+2. [Crear el proyecto NestJS](#2-crear-el-proyecto-nestjs)
+3. [Instalar las dependencias](#3-instalar-las-dependencias)
+4. [Crear la base de datos](#4-crear-la-base-de-datos)
+5. [Conectar NestJS con PostgreSQL](#5-conectar-nestjs-con-postgresql)
+6. [Generar el módulo de usuario](#6-generar-el-módulo-de-usuario)
+7. [Crear la entidad Usuario](#7-crear-la-entidad-usuario)
+8. [Registrar la entidad en el módulo](#8-registrar-la-entidad-en-el-módulo)
+9. [Escribir el servicio](#9-escribir-el-servicio)
+10. [Escribir el controlador](#10-escribir-el-controlador)
+11. [Agregar Swagger](#11-agregar-swagger)
+12. [Ejecutar el proyecto](#12-ejecutar-el-proyecto)
+13. [Probar los endpoints](#13-probar-los-endpoints)
+14. [Pruebas unitarias](#14-pruebas-unitarias)
+15. [Estructura final](#15-estructura-final)
 
-```bash
-$ npm install
-```
+---
 
-## Compile and run the project
+## 1. Requisitos
 
-```bash
-# development
-$ npm run start
+Antes de empezar, instala:
 
-# watch mode
-$ npm run start:dev
+| Herramienta | Versión usada | Comprobar con |
+|---|---|---|
+| [Node.js](https://nodejs.org) | 24 o superior | `node -v` |
+| npm | viene con Node | `npm -v` |
+| [PostgreSQL](https://www.postgresql.org/download/) | 14 o superior | `psql --version` |
+| Un editor (VS Code recomendado) | — | — |
 
-# production mode
-$ npm run start:prod
-```
+Opcional, para probar la API:
+- Extensión **REST Client** de VS Code (para usar el archivo `docs/usuario.rest`), o
+- **Postman**.
 
-## Run tests
+---
 
-```bash
-# unit tests
-$ npm run test
+## 2. Crear el proyecto NestJS
 
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
-```
-
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+Instala el CLI de Nest de forma global y crea el proyecto:
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+npm install -g @nestjs/cli
+nest new crud-api-pg
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Observability
-
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-To add it to this project, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
+Cuando pregunte por el gestor de paquetes, elige **npm**. Luego entra a la carpeta:
 
 ```bash
-$ npx @nestjs/observe link
+cd crud-api-pg
 ```
 
-It installs `@nestjs/observe`, wires it into `AppModule` and `main.ts`, and writes the app key and secret into `.env`, which every `nest start` script (`start`, `start:dev`, `start:debug`) then loads. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
+> **Nota:** las versiones actuales de NestJS (v12) crean proyectos **ESM**. Por eso los `import` de archivos propios terminan en **`.js`** aunque el archivo sea `.ts`, por ejemplo:
+> `import { UsuarioService } from './usuario.service.js';`
 
-Or do it by hand:
+---
+
+## 3. Instalar las dependencias
 
 ```bash
-$ npm install @nestjs/observe
+# TypeORM + driver de PostgreSQL
+npm install @nestjs/typeorm typeorm pg
+
+# Swagger (documentación de la API)
+npm install @nestjs/swagger
 ```
 
-Then follow the [setup guide](https://docs.nestjs.com/observability/sdk) - it takes a single import and an app key.
+| Paquete | Para qué sirve |
+|---|---|
+| `@nestjs/typeorm` | Integra TypeORM con NestJS |
+| `typeorm` | ORM: convierte clases en tablas y hace las consultas |
+| `pg` | Driver para conectarse a PostgreSQL |
+| `@nestjs/swagger` | Genera la documentación interactiva en `/docs` |
 
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
+---
 
-## Resources
+## 4. Crear la base de datos
 
-Check out a few resources that may come in handy when working with NestJS:
+Abre `psql` (o pgAdmin) y crea la base de datos:
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+```sql
+CREATE DATABASE bd_crud_usuarios;
+```
 
-## Support
+No hace falta crear la tabla: TypeORM la crea sola a partir de la entidad (paso 7) gracias a `synchronize: true`.
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+---
 
-## Stay in touch
+## 5. Conectar NestJS con PostgreSQL
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+Edita `src/app.module.ts` y agrega `TypeOrmModule.forRoot(...)` con los datos de tu servidor:
 
-## License
+```ts
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { AppController } from './app.controller.js';
+import { AppService } from './app.service.js';
+import { UsuarioModule } from './usuario/usuario.module.js';
+import { Usuario } from './usuario/entities/usuario.entity.js';
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+@Module({
+  imports: [
+    TypeOrmModule.forRoot({
+      type: 'postgres',
+      host: 'localhost',
+      port: 5432,
+      username: 'postgres',
+      password: '',                  // ← pon aquí tu contraseña de Postgres
+      database: 'bd_crud_usuarios',
+      entities: [Usuario],
+      synchronize: true,             // crea/actualiza las tablas automáticamente
+    }),
+    UsuarioModule,
+  ],
+  controllers: [AppController],
+  providers: [AppService],
+})
+export class AppModule {}
+```
+
+> ⚠️ `synchronize: true` es cómodo para aprender y desarrollar, pero **no se usa en producción**: puede borrar columnas o datos si cambias la entidad. En producción se usan *migraciones*.
+
+> Este archivo importa `UsuarioModule` y `Usuario`, que todavía no existen. Se crean en los pasos 6 y 7; hasta entonces el editor marcará error.
+
+---
+
+## 6. Generar el módulo de usuario
+
+Usa el CLI de Nest para generar el módulo, el controlador y el servicio:
+
+```bash
+nest g module usuario
+nest g controller usuario --no-spec
+nest g service usuario --no-spec
+```
+
+Esto crea la carpeta `src/usuario/` con:
+
+```
+src/usuario/
+├── usuario.controller.ts
+├── usuario.module.ts
+└── usuario.service.ts
+```
+
+> Si el CLI agrega automáticamente `UsuarioModule` a `app.module.ts`, revisa que no quede importado dos veces.
+
+---
+
+## 7. Crear la entidad Usuario
+
+La **entidad** describe la tabla. Crea el archivo `src/usuario/entities/usuario.entity.ts`:
+
+```ts
+import { Entity, PrimaryGeneratedColumn, Column } from 'typeorm';
+
+@Entity('usuarios')          // nombre de la tabla
+export class Usuario {
+  @PrimaryGeneratedColumn()  // id autoincremental
+  id: number;
+
+  @Column()
+  nombre: string;
+
+  @Column()
+  correo: string;
+
+  @Column()
+  clave: string;
+}
+```
+
+Cuando arranques la app, TypeORM creará la tabla `usuarios` con las columnas `id`, `nombre`, `correo` y `clave`.
+
+---
+
+## 8. Registrar la entidad en el módulo
+
+En `src/usuario/usuario.module.ts` usa `TypeOrmModule.forFeature` para que el servicio pueda usar el repositorio de `Usuario`:
+
+```ts
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { UsuarioController } from './usuario.controller.js';
+import { UsuarioService } from './usuario.service.js';
+import { Usuario } from './entities/usuario.entity.js';
+
+@Module({
+  imports: [TypeOrmModule.forFeature([Usuario])],   // entidades que usa este módulo
+  controllers: [UsuarioController],
+  providers: [UsuarioService],
+})
+export class UsuarioModule {}
+```
+
+---
+
+## 9. Escribir el servicio
+
+El **servicio** contiene la lógica y habla con la base de datos a través del **repositorio** (`Repository<Usuario>`).
+
+`src/usuario/usuario.service.ts`:
+
+```ts
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Usuario } from './entities/usuario.entity.js';
+
+@Injectable()
+export class UsuarioService {
+  constructor(
+    @InjectRepository(Usuario)
+    private userRepo: Repository<Usuario>,
+  ) {}
+
+  // GET /usuario
+  listar() {
+    return this.userRepo.find();
+  }
+
+  // POST /usuario
+  async guardar(datos: any) {
+    const user = this.userRepo.create(datos);   // "normaliza" los datos
+    return await this.userRepo.save(user);      // guarda
+  }
+
+  // GET /usuario/:id
+  mostrar(id: number) {
+    return this.userRepo.findOne({ where: { id } });
+  }
+
+  // PUT /usuario/:id
+  async modificar(id: number, datos: any) {
+    const user = await this.userRepo.findOne({ where: { id } });
+    if (!user) {
+      throw new NotFoundException(`Usuario ${id} no encontrado`);
+    }
+    const { id: _ignorado, ...cambios } = datos ?? {};  // no permitir cambiar el id
+    this.userRepo.merge(user, cambios);                 // aplica los cambios
+    return await this.userRepo.save(user);              // guarda y devuelve el usuario
+  }
+
+  // DELETE /usuario/:id
+  async eliminar(id: number) {
+    const resultado = await this.userRepo.delete(id);
+    if (!resultado.affected) {
+      throw new NotFoundException(`Usuario ${id} no encontrado`);
+    }
+    return { mensaje: `Usuario ${id} eliminado` };
+  }
+}
+```
+
+| Método del repositorio | Qué hace |
+|---|---|
+| `find()` | Devuelve todos los registros |
+| `findOne({ where })` | Busca un registro |
+| `create(datos)` | Crea una instancia de la entidad (no guarda) |
+| `save(entidad)` | Inserta o actualiza en la BD |
+| `merge(entidad, cambios)` | Copia los cambios sobre la entidad |
+| `delete(id)` | Borra por id; `affected` indica cuántas filas se borraron |
+
+`NotFoundException` hace que Nest responda con **404** cuando el usuario no existe.
+
+---
+
+## 10. Escribir el controlador
+
+El **controlador** define las rutas HTTP y llama al servicio.
+
+`src/usuario/usuario.controller.ts`:
+
+```ts
+import { Controller, Get, Post, Put, Delete, Body, Param, ParseIntPipe } from '@nestjs/common';
+import { UsuarioService } from './usuario.service.js';
+
+@Controller()
+export class UsuarioController {
+  constructor(private userService: UsuarioService) {}
+
+  @Get('/usuario')
+  funListado() {
+    return this.userService.listar();
+  }
+
+  @Post('/usuario')
+  funGuardar(@Body() datos: any) {
+    return this.userService.guardar(datos);
+  }
+
+  @Get('/usuario/:id')
+  funMostrar(@Param('id', ParseIntPipe) id: number) {
+    return this.userService.mostrar(id);
+  }
+
+  @Put('/usuario/:id')
+  funModificar(@Param('id', ParseIntPipe) id: number, @Body() datos: any) {
+    return this.userService.modificar(id, datos);
+  }
+
+  @Delete('/usuario/:id')
+  funEliminar(@Param('id', ParseIntPipe) id: number) {
+    return this.userService.eliminar(id);
+  }
+}
+```
+
+> **¿Por qué `ParseIntPipe`?** Lo que viene en la URL (`/usuario/3`) siempre llega como **texto** (`"3"`), aunque escribas `id: number`. `ParseIntPipe` lo convierte a número y, si no es un número (`/usuario/abc`), responde **400 Bad Request**.
+
+---
+
+## 11. Agregar Swagger
+
+En `src/main.ts` configura Swagger para tener la documentación en `/docs`:
+
+```ts
+import { NestFactory } from '@nestjs/core';
+import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import { AppModule } from './app.module.js';
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule);
+
+  const config = new DocumentBuilder()
+    .setTitle('Backend API')
+    .setDescription('CRUD usuarios')
+    .setVersion('1.0')
+    .addTag('usuarios')
+    .build();
+  const documentFactory = () => SwaggerModule.createDocument(app, config);
+  SwaggerModule.setup('docs', app, documentFactory);   // la doc queda en /docs
+
+  await app.listen(process.env.PORT ?? 3000);
+}
+bootstrap();
+```
+
+---
+
+## 12. Ejecutar el proyecto
+
+```bash
+# modo desarrollo (se reinicia solo al guardar cambios)
+npm run start:dev
+```
+
+Si todo está bien verás en la consola algo como `Nest application successfully started`, y la tabla `usuarios` se habrá creado en `bd_crud_usuarios`.
+
+- API: <http://localhost:3000/usuario>
+- Swagger: <http://localhost:3000/docs>
+
+Otros comandos útiles:
+
+| Comando | Qué hace |
+|---|---|
+| `npm run start` | Arranca sin recarga automática |
+| `npm run build` | Compila a la carpeta `dist/` |
+| `npm run start:prod` | Ejecuta la versión compilada |
+| `npm test` | Ejecuta las pruebas unitarias |
+
+---
+
+## 13. Probar los endpoints
+
+| Método | Ruta | Body | Respuesta |
+|---|---|---|---|
+| `GET` | `/usuario` | — | Lista de usuarios |
+| `POST` | `/usuario` | `{ "nombre", "correo", "clave" }` | Usuario creado |
+| `GET` | `/usuario/:id` | — | Un usuario |
+| `PUT` | `/usuario/:id` | Campos a cambiar | Usuario actualizado (404 si no existe) |
+| `DELETE` | `/usuario/:id` | — | `{ "mensaje": "Usuario X eliminado" }` (404 si no existe) |
+
+### Con REST Client (VS Code)
+
+Abre [docs/usuario.rest](docs/usuario.rest) y haz clic en **Send Request** encima de cada petición:
+
+```http
+### Guardar
+POST http://127.0.0.1:3000/usuario
+Content-Type: application/json
+
+{
+  "nombre": "Cisco",
+  "correo": "Cisco@mail.com",
+  "clave": "Cisco54321"
+}
+
+### Modificar
+PUT http://127.0.0.1:3000/usuario/1
+Content-Type: application/json
+
+{
+  "nombre": "Cisco Marenco"
+}
+
+### Eliminar
+DELETE http://127.0.0.1:3000/usuario/1
+```
+
+### Con Swagger
+
+Entra a <http://localhost:3000/docs>, abre un endpoint, pulsa **Try it out** y luego **Execute**.
+
+---
+
+## 14. Pruebas unitarias
+
+El proyecto usa **Vitest**. Las pruebas van junto al código con el nombre `*.spec.ts`; por ejemplo [src/usuario/usuario.service.spec.ts](src/usuario/usuario.service.spec.ts) prueba `modificar` y `eliminar` usando un repositorio simulado con `vi.fn()` (no necesita la base de datos).
+
+```bash
+npm test
+```
+
+---
+
+## 15. Estructura final
+
+```
+crud-api-pg/
+├── docs/
+│   └── usuario.rest              # peticiones de prueba (REST Client)
+├── src/
+│   ├── usuario/
+│   │   ├── entities/
+│   │   │   └── usuario.entity.ts # tabla "usuarios"
+│   │   ├── usuario.controller.ts # rutas HTTP
+│   │   ├── usuario.module.ts     # módulo + TypeOrmModule.forFeature
+│   │   ├── usuario.service.ts    # lógica CRUD
+│   │   └── usuario.service.spec.ts
+│   ├── app.module.ts             # conexión a PostgreSQL
+│   └── main.ts                   # arranque + Swagger
+├── test/                         # pruebas e2e
+└── package.json
+```
+
+---
+
+## Problemas comunes
+
+| Error | Causa / solución |
+|---|---|
+| `password authentication failed for user "postgres"` | La contraseña en `app.module.ts` no es la de tu Postgres. |
+| `database "bd_crud_usuarios" does not exist` | Falta el paso 4: crear la base de datos. |
+| `ECONNREFUSED 127.0.0.1:5432` | PostgreSQL no está encendido o usa otro puerto. |
+| `Cannot find module './usuario.service'` | En proyectos ESM el import debe terminar en `.js`. |
+| `Nest can't resolve dependencies of the UsuarioService` | Falta `TypeOrmModule.forFeature([Usuario])` en `usuario.module.ts`. |
+| Al modificar o eliminar llega `400 Bad Request` | El `id` de la URL no es un número. |
