@@ -1,6 +1,6 @@
 # CRUD API de Usuarios con NestJS + PostgreSQL
 
-API REST para **listar, crear, mostrar, modificar y eliminar usuarios**, hecha con **NestJS**, **TypeORM** y **PostgreSQL**. Incluye la documentación de la API con **Swagger**.
+API REST para **listar, crear, mostrar, modificar y eliminar usuarios**, hecha con **NestJS**, **TypeORM** y **PostgreSQL**. Valida los datos de entrada con **DTOs** (`class-validator`) e incluye la documentación de la API con **Swagger**.
 
 Esta guía explica cómo crear el proyecto **desde cero, paso a paso**.
 
@@ -16,13 +16,14 @@ Esta guía explica cómo crear el proyecto **desde cero, paso a paso**.
 6. [Generar el módulo de usuario](#6-generar-el-módulo-de-usuario)
 7. [Crear la entidad Usuario](#7-crear-la-entidad-usuario)
 8. [Registrar la entidad en el módulo](#8-registrar-la-entidad-en-el-módulo)
-9. [Escribir el servicio](#9-escribir-el-servicio)
-10. [Escribir el controlador](#10-escribir-el-controlador)
-11. [Agregar Swagger](#11-agregar-swagger)
-12. [Ejecutar el proyecto](#12-ejecutar-el-proyecto)
-13. [Probar los endpoints](#13-probar-los-endpoints)
-14. [Pruebas unitarias](#14-pruebas-unitarias)
-15. [Estructura final](#15-estructura-final)
+9. [Crear los DTOs (validación)](#9-crear-los-dtos-validación)
+10. [Escribir el servicio](#10-escribir-el-servicio)
+11. [Escribir el controlador](#11-escribir-el-controlador)
+12. [Configurar `main.ts`: validación global y Swagger](#12-configurar-maints-validación-global-y-swagger)
+13. [Ejecutar el proyecto](#13-ejecutar-el-proyecto)
+14. [Probar los endpoints](#14-probar-los-endpoints)
+15. [Pruebas unitarias](#15-pruebas-unitarias)
+16. [Estructura final](#16-estructura-final)
 
 ---
 
@@ -71,6 +72,9 @@ npm install @nestjs/typeorm typeorm pg
 
 # Swagger (documentación de la API)
 npm install @nestjs/swagger
+
+# Validación de datos con DTOs
+npm install class-validator class-transformer
 ```
 
 | Paquete | Para qué sirve |
@@ -78,7 +82,9 @@ npm install @nestjs/swagger
 | `@nestjs/typeorm` | Integra TypeORM con NestJS |
 | `typeorm` | ORM: convierte clases en tablas y hace las consultas |
 | `pg` | Driver para conectarse a PostgreSQL |
-| `@nestjs/swagger` | Genera la documentación interactiva en `/docs` |
+| `@nestjs/swagger` | Genera la documentación interactiva en `/api` |
+| `class-validator` | Decoradores de validación (`@IsEmail`, `@MinLength`, …) |
+| `class-transformer` | Convierte el JSON recibido en una instancia del DTO para poder validarlo |
 
 ---
 
@@ -203,9 +209,66 @@ export class UsuarioModule {}
 
 ---
 
-## 9. Escribir el servicio
+## 9. Crear los DTOs (validación)
 
-El **servicio** contiene la lógica y habla con la base de datos a través del **repositorio** (`Repository<Usuario>`).
+Un **DTO** (*Data Transfer Object*) es una clase que describe **qué datos acepta** un endpoint y **qué reglas deben cumplir**. Con DTOs:
+
+- Si falta un campo o tiene un formato incorrecto, Nest responde **400 Bad Request** sin llegar a tocar la base de datos.
+- Los campos que no están en el DTO (por ejemplo `id` o `admin`) se descartan, así nadie puede colarlos.
+- Swagger muestra automáticamente qué campos espera cada endpoint.
+
+Crea la carpeta `src/usuario/dto/` con dos archivos.
+
+### DTO para crear: `src/usuario/dto/create-usuario.dto.ts`
+
+```ts
+import { ApiProperty } from '@nestjs/swagger';
+import { IsEmail, IsNotEmpty, MinLength, MaxLength } from 'class-validator';
+
+export class CreateUsuarioDto {
+  @ApiProperty()
+  @IsNotEmpty({ message: 'El nombre es obligatorio' })
+  @MinLength(3)
+  @MaxLength(30)
+  nombre: string;
+
+  @ApiProperty()
+  @IsEmail()
+  correo: string;
+
+  @ApiProperty()
+  @IsNotEmpty()
+  clave: string;
+}
+```
+
+| Decorador | Regla |
+|---|---|
+| `@IsNotEmpty()` | El campo es obligatorio (acepta un mensaje propio) |
+| `@MinLength(3)` / `@MaxLength(30)` | Largo mínimo / máximo del texto |
+| `@IsEmail()` | Debe ser un correo válido |
+| `@ApiProperty()` | Hace que el campo aparezca en Swagger |
+
+### DTO para modificar: `src/usuario/dto/update-usuario.dto.ts`
+
+```ts
+import { PartialType } from '@nestjs/swagger';
+import { CreateUsuarioDto } from './create-usuario.dto.js';
+
+export class UpdateUsuarioDto extends PartialType(CreateUsuarioDto) {}
+```
+
+`PartialType` copia las reglas de `CreateUsuarioDto` pero vuelve **opcionales** todos los campos. Así, al modificar se puede enviar solo `{ "nombre": "..." }`, y si se envía `correo` igual debe ser un correo válido.
+
+> Importa `PartialType` desde `@nestjs/swagger` (no desde `@nestjs/mapped-types`) para que Swagger también muestre los campos del DTO de modificar.
+
+Los DTOs solo validan si activas el `ValidationPipe`; eso se hace en el paso 12.
+
+---
+
+## 10. Escribir el servicio
+
+El **servicio** contiene la lógica y habla con la base de datos a través del **repositorio** (`Repository<Usuario>`). Recibe los DTOs como tipo de los datos.
 
 `src/usuario/usuario.service.ts`:
 
@@ -214,6 +277,8 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Usuario } from './entities/usuario.entity.js';
+import { CreateUsuarioDto } from './dto/create-usuario.dto.js';
+import { UpdateUsuarioDto } from './dto/update-usuario.dto.js';
 
 @Injectable()
 export class UsuarioService {
@@ -228,9 +293,9 @@ export class UsuarioService {
   }
 
   // POST /usuario
-  async guardar(datos: any) {
-    const user = this.userRepo.create(datos);   // "normaliza" los datos
-    return await this.userRepo.save(user);      // guarda
+  async guardar(datos: CreateUsuarioDto) {
+    const user = this.userRepo.create(datos);
+    return await this.userRepo.save(user);
   }
 
   // GET /usuario/:id
@@ -239,23 +304,23 @@ export class UsuarioService {
   }
 
   // PUT /usuario/:id
-  async modificar(id: number, datos: any) {
+  async modificar(id: number, datos: UpdateUsuarioDto) {
     const user = await this.userRepo.findOne({ where: { id } });
     if (!user) {
-      throw new NotFoundException(`Usuario ${id} no encontrado`);
+      throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
     }
-    const { id: _ignorado, ...cambios } = datos ?? {};  // no permitir cambiar el id
-    this.userRepo.merge(user, cambios);                 // aplica los cambios
-    return await this.userRepo.save(user);              // guarda y devuelve el usuario
+    await this.userRepo.update(id, datos);
+    return this.mostrar(id);              // devuelve el usuario ya actualizado
   }
 
   // DELETE /usuario/:id
   async eliminar(id: number) {
-    const resultado = await this.userRepo.delete(id);
-    if (!resultado.affected) {
-      throw new NotFoundException(`Usuario ${id} no encontrado`);
+    const user = await this.userRepo.findOne({ where: { id } });
+    if (!user) {
+      throw new NotFoundException(`Usuario con ID ${id} no encontrado`);
     }
-    return { mensaje: `Usuario ${id} eliminado` };
+    await this.userRepo.delete(id);
+    return { mensaje: 'Usuario eliminado correctamente', usuario: user };
   }
 }
 ```
@@ -263,25 +328,27 @@ export class UsuarioService {
 | Método del repositorio | Qué hace |
 |---|---|
 | `find()` | Devuelve todos los registros |
-| `findOne({ where })` | Busca un registro |
+| `findOne({ where })` | Busca un registro (`null` si no existe) |
 | `create(datos)` | Crea una instancia de la entidad (no guarda) |
 | `save(entidad)` | Inserta o actualiza en la BD |
-| `merge(entidad, cambios)` | Copia los cambios sobre la entidad |
-| `delete(id)` | Borra por id; `affected` indica cuántas filas se borraron |
+| `update(id, datos)` | Actualiza solo los campos enviados |
+| `delete(id)` | Borra por id |
 
-`NotFoundException` hace que Nest responda con **404** cuando el usuario no existe.
+`NotFoundException` hace que Nest responda con **404** cuando el usuario no existe. Por eso `modificar` y `eliminar` primero buscan el usuario.
 
 ---
 
-## 10. Escribir el controlador
+## 11. Escribir el controlador
 
-El **controlador** define las rutas HTTP y llama al servicio.
+El **controlador** define las rutas HTTP y llama al servicio. El tipo del `@Body()` es el DTO: con eso Nest sabe qué reglas aplicar.
 
 `src/usuario/usuario.controller.ts`:
 
 ```ts
 import { Controller, Get, Post, Put, Delete, Body, Param, ParseIntPipe } from '@nestjs/common';
 import { UsuarioService } from './usuario.service.js';
+import { CreateUsuarioDto } from './dto/create-usuario.dto.js';
+import { UpdateUsuarioDto } from './dto/update-usuario.dto.js';
 
 @Controller()
 export class UsuarioController {
@@ -293,7 +360,7 @@ export class UsuarioController {
   }
 
   @Post('/usuario')
-  funGuardar(@Body() datos: any) {
+  funGuardar(@Body() datos: CreateUsuarioDto) {
     return this.userService.guardar(datos);
   }
 
@@ -303,7 +370,7 @@ export class UsuarioController {
   }
 
   @Put('/usuario/:id')
-  funModificar(@Param('id', ParseIntPipe) id: number, @Body() datos: any) {
+  funModificar(@Param('id', ParseIntPipe) id: number, @Body() datos: UpdateUsuarioDto) {
     return this.userService.modificar(id, datos);
   }
 
@@ -318,35 +385,60 @@ export class UsuarioController {
 
 ---
 
-## 11. Agregar Swagger
+## 12. Configurar `main.ts`: validación global y Swagger
 
-En `src/main.ts` configura Swagger para tener la documentación en `/docs`:
+En `src/main.ts`:
+
+1. Se activa el **`ValidationPipe`** para todos los endpoints, para que los DTOs validen.
+2. Se configura **Swagger** en `/api`, solo fuera de producción.
 
 ```ts
 import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  const config = new DocumentBuilder()
-    .setTitle('Backend API')
-    .setDescription('CRUD usuarios')
-    .setVersion('1.0')
-    .addTag('usuarios')
-    .build();
-  const documentFactory = () => SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('docs', app, documentFactory);   // la doc queda en /docs
+  const esProduccion = process.env.NODE_ENV === 'production';
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,                          // siempre: borra campos de más
+      forbidNonWhitelisted: !esProduccion,      // solo en desarrollo: avisa con 400
+    }),
+  );
+
+  if (!esProduccion) {                          // Swagger solo en desarrollo
+    const config = new DocumentBuilder()
+      .setTitle('API Usuarios')
+      .setVersion('1.0')
+      .build();
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('api', app, document);
+  }
 
   await app.listen(process.env.PORT ?? 3000);
 }
 bootstrap();
 ```
 
+| Opción | Qué hace |
+|---|---|
+| `whitelist: true` | Elimina del body los campos que no están en el DTO (por ejemplo `id`, `admin`) |
+| `forbidNonWhitelisted: true` | En lugar de eliminarlos en silencio, responde **400** diciendo qué campo sobra |
+
+La variable `NODE_ENV` decide el comportamiento:
+
+| | Desarrollo (`NODE_ENV` no es `production`) | Producción (`NODE_ENV=production`) |
+|---|---|---|
+| Campos de más en el body | **400** con el nombre del campo | Se descartan en silencio |
+| Swagger en `/api` | ✅ Disponible | ❌ Desactivado |
+
 ---
 
-## 12. Ejecutar el proyecto
+## 13. Ejecutar el proyecto
 
 ```bash
 # modo desarrollo (se reinicia solo al guardar cambios)
@@ -356,7 +448,7 @@ npm run start:dev
 Si todo está bien verás en la consola algo como `Nest application successfully started`, y la tabla `usuarios` se habrá creado en `bd_crud_usuarios`.
 
 - API: <http://localhost:3000/usuario>
-- Swagger: <http://localhost:3000/docs>
+- Swagger: <http://localhost:3000/api>
 
 Otros comandos útiles:
 
@@ -364,20 +456,20 @@ Otros comandos útiles:
 |---|---|
 | `npm run start` | Arranca sin recarga automática |
 | `npm run build` | Compila a la carpeta `dist/` |
-| `npm run start:prod` | Ejecuta la versión compilada |
+| `npm run start:prod` | Ejecuta la versión compilada (define `NODE_ENV=production` para el modo producción) |
 | `npm test` | Ejecuta las pruebas unitarias |
 
 ---
 
-## 13. Probar los endpoints
+## 14. Probar los endpoints
 
 | Método | Ruta | Body | Respuesta |
 |---|---|---|---|
 | `GET` | `/usuario` | — | Lista de usuarios |
-| `POST` | `/usuario` | `{ "nombre", "correo", "clave" }` | Usuario creado |
-| `GET` | `/usuario/:id` | — | Un usuario |
-| `PUT` | `/usuario/:id` | Campos a cambiar | Usuario actualizado (404 si no existe) |
-| `DELETE` | `/usuario/:id` | — | `{ "mensaje": "Usuario X eliminado" }` (404 si no existe) |
+| `POST` | `/usuario` | `{ "nombre", "correo", "clave" }` (todos obligatorios) | Usuario creado · **400** si no cumple el DTO |
+| `GET` | `/usuario/:id` | — | Un usuario · **400** si el id no es número |
+| `PUT` | `/usuario/:id` | Solo los campos a cambiar | Usuario actualizado · **404** si no existe · **400** si no cumple el DTO |
+| `DELETE` | `/usuario/:id` | — | `{ "mensaje": "Usuario eliminado correctamente", "usuario": {...} }` · **404** si no existe |
 
 ### Con REST Client (VS Code)
 
@@ -395,7 +487,7 @@ Content-Type: application/json
 }
 
 ### Modificar
-PUT http://127.0.0.1:3000/usuario/1
+PUT http://127.0.0.1:3000/usuario/3
 Content-Type: application/json
 
 {
@@ -403,18 +495,50 @@ Content-Type: application/json
 }
 
 ### Eliminar
-DELETE http://127.0.0.1:3000/usuario/1
+DELETE http://127.0.0.1:3000/usuario/3
 ```
+
+### Probar los errores de validación
+
+El mismo archivo trae dos peticiones que **deben fallar**:
+
+```http
+### id que no es número → 400 (ParseIntPipe)
+GET http://localhost:3000/usuario/abc
+
+### campos que no están en el DTO → 400 en desarrollo
+POST http://127.0.0.1:3000/usuario
+Content-Type: application/json
+
+{ "nombre": "Ana", "correo": "ana@gmail.com", "clave": "123", "id": 999, "admin": true }
+```
+
+La segunda responde algo así:
+
+```json
+{
+  "message": [
+    "property id should not exist",
+    "property admin should not exist"
+  ],
+  "error": "Bad Request",
+  "statusCode": 400
+}
+```
+
+En producción esa misma petición crea a Ana e **ignora** `id` y `admin`.
+
+Otros casos que puedes probar: un `correo` sin `@`, o un `nombre` de menos de 3 letras.
 
 ### Con Swagger
 
-Entra a <http://localhost:3000/docs>, abre un endpoint, pulsa **Try it out** y luego **Execute**.
+Entra a <http://localhost:3000/api>, abre un endpoint, pulsa **Try it out** y luego **Execute**. Gracias a `@ApiProperty()`, el ejemplo del body ya muestra los campos del DTO.
 
 ---
 
-## 14. Pruebas unitarias
+## 15. Pruebas unitarias
 
-El proyecto usa **Vitest**. Las pruebas van junto al código con el nombre `*.spec.ts`; por ejemplo [src/usuario/usuario.service.spec.ts](src/usuario/usuario.service.spec.ts) prueba `modificar` y `eliminar` usando un repositorio simulado con `vi.fn()` (no necesita la base de datos).
+El proyecto usa **Vitest**. Las pruebas van junto al código con el nombre `*.spec.ts`. Por ejemplo, [src/usuario/usuario.service.spec.ts](src/usuario/usuario.service.spec.ts) prueba `modificar` y `eliminar`, tanto el caso normal como el 404. Usa un repositorio simulado con `vi.fn()`, así que no necesita la base de datos.
 
 ```bash
 npm test
@@ -422,23 +546,26 @@ npm test
 
 ---
 
-## 15. Estructura final
+## 16. Estructura final
 
 ```
 crud-api-pg/
 ├── docs/
-│   └── usuario.rest              # peticiones de prueba (REST Client)
+│   └── usuario.rest                # peticiones de prueba (REST Client)
 ├── src/
 │   ├── usuario/
+│   │   ├── dto/
+│   │   │   ├── create-usuario.dto.ts   # reglas para crear
+│   │   │   └── update-usuario.dto.ts   # reglas para modificar (campos opcionales)
 │   │   ├── entities/
-│   │   │   └── usuario.entity.ts # tabla "usuarios"
-│   │   ├── usuario.controller.ts # rutas HTTP
-│   │   ├── usuario.module.ts     # módulo + TypeOrmModule.forFeature
-│   │   ├── usuario.service.ts    # lógica CRUD
-│   │   └── usuario.service.spec.ts
-│   ├── app.module.ts             # conexión a PostgreSQL
-│   └── main.ts                   # arranque + Swagger
-├── test/                         # pruebas e2e
+│   │   │   └── usuario.entity.ts   # tabla "usuarios"
+│   │   ├── usuario.controller.ts   # rutas HTTP
+│   │   ├── usuario.module.ts       # módulo + TypeOrmModule.forFeature
+│   │   ├── usuario.service.ts      # lógica CRUD
+│   │   └── usuario.service.spec.ts # pruebas unitarias
+│   ├── app.module.ts               # conexión a PostgreSQL
+│   └── main.ts                     # arranque + ValidationPipe + Swagger
+├── test/                           # pruebas e2e
 └── package.json
 ```
 
@@ -453,4 +580,8 @@ crud-api-pg/
 | `ECONNREFUSED 127.0.0.1:5432` | PostgreSQL no está encendido o usa otro puerto. |
 | `Cannot find module './usuario.service'` | En proyectos ESM el import debe terminar en `.js`. |
 | `Nest can't resolve dependencies of the UsuarioService` | Falta `TypeOrmModule.forFeature([Usuario])` en `usuario.module.ts`. |
-| Al modificar o eliminar llega `400 Bad Request` | El `id` de la URL no es un número. |
+| `400` con `property X should not exist` | Enviaste un campo que no está en el DTO (`forbidNonWhitelisted`). |
+| `400` con `correo must be an email` u otro mensaje de regla | El body no cumple las reglas del DTO. |
+| Los DTOs no validan nada | Falta `app.useGlobalPipes(new ValidationPipe(...))` en `main.ts`, o no instalaste `class-validator` y `class-transformer`. |
+| `/api` responde 404 | Estás en producción (`NODE_ENV=production`): Swagger está desactivado. |
+| `400 Bad Request` en `/usuario/abc` | El `id` de la URL no es un número. |

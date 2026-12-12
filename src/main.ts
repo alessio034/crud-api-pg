@@ -6,14 +6,23 @@ import { AppModule } from './app.module.js';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  app.useGlobalPipes(new ValidationPipe());   // ← NUEVO: valida todos los DTO
+  const esProduccion = process.env.NODE_ENV === 'production';
 
-  const config = new DocumentBuilder()
-    .setTitle('API Usuarios')
-    .setVersion('1.0')
-    .build();
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api', app, document);
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,                          // siempre: borra campos de más
+      forbidNonWhitelisted: !esProduccion,      // solo en desarrollo: avisa con 400
+    }),
+  );
+
+  if (!esProduccion) {                          // Swagger solo en desarrollo
+    const config = new DocumentBuilder()
+      .setTitle('API Usuarios')
+      .setVersion('1.0')
+      .build();
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('api', app, document);
+  }
 
   await app.listen(process.env.PORT ?? 3000);
 }

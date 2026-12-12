@@ -24,3 +24,14 @@ Content-Type: application/json
 
 ### Eliminar
 DELETE http://127.0.0.1:3000/usuario/3
+
+
+### Mostrar
+GET http://localhost:3000/usuario/abc
+
+
+### Guardar
+POST http://127.0.0.1:3000/usuario
+Content-Type: application/json
+
+{ "nombre": "Ana", "correo": "ana@gmail.com", "clave": "123", "id": 999, "admin": true }
