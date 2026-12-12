@@ -1,5 +1,6 @@
 import { Controller, Get, Post, Put, Delete, Body, Param, ParseIntPipe } from '@nestjs/common';
 import { UsuarioService } from './usuario.service.js';
+import { CreateUsuarioDto } from './dto/create-usuario.dto.js';
 
 @Controller()
 export class UsuarioController {
@@ -10,10 +11,10 @@ export class UsuarioController {
     return this.userService.listar();
   }
 
-  @Post('/usuario')
-  funGuardar(@Body() datos: any) {
-    return this.userService.guardar(datos);
-  }
+@Post('/usuario')
+funGuardar(@Body() datos: CreateUsuarioDto) {
+  return this.userService.guardar(datos);
+}
 
   @Get('/usuario/:id')
   funMostrar(@Param('id', ParseIntPipe) id: number) {
