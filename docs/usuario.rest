@@ -1,0 +1,26 @@
+### Listar (con query opcional)
+GET http://127.0.0.1:3000/usuario?nombre=Cisco
+
+### Guardar
+POST http://127.0.0.1:3000/usuario
+Content-Type: application/json
+
+{
+  "nombre": "Cisco",
+  "correo": "Cisco@mail.com",
+  "clave": "Cisco54321"
+}
+
+### Mostrar
+GET http://127.0.0.1:3000/usuario/3
+
+### Modificar
+PUT http://127.0.0.1:3000/usuario/3
+Content-Type: application/json
+
+{
+  "nombre": "Cisco Marenco"
+}
+
+### Eliminar
+DELETE http://127.0.0.1:3000/usuario/3
